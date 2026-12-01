@@ -500,14 +500,18 @@ def compare_mazes(mazes=("fog-walls",), planners=None,
                   start_seed=0, n_iterations=DEFAULT_ITERS,
                   damping=DEFAULT_DAMPING, horizon=None,
                   preference=DEFAULT_PREFERENCE, prior_count=FLAT,
-                  shrinking_horizon=True, max_steps=None):
-    """Known (multi-seed) and learn-B (one seed, multi-ep) on each maze."""
+                  shrinking_horizon=True, max_steps=None, learn_b=True):
+    """Known (multi-seed) and learn-B (one seed, multi-ep) on each maze.
+
+    ``learn_b=False`` runs the known scenario only (``--scenario known``).
+    """
     mazes = tuple(mazes)
     planners = tuple(planners or _default_compare_planners(mazes, horizon))
     print(f"stochastic-maze compare  mazes={','.join(mazes)}  "
           f"H={horizon if horizon is not None else 'layout'}"
           f"{'↓' if shrinking_horizon else ''}  "
-          f"known seeds={n_known_seeds}  learn-B eps={n_learn_episodes}")
+          f"known seeds={n_known_seeds}"
+          f"{f'  learn-B eps={n_learn_episodes}' if learn_b else ''}")
     print(f"planners: {', '.join(planners)}")
     print()
 
@@ -529,6 +533,8 @@ def compare_mazes(mazes=("fog-walls",), planners=None,
             print(f"    goal={a['goals']}/{a['n']}  sink={a['sinks']}/{a['n']}  "
                   f"top={a['top']}/{a['n']}  steps={steps}")
 
+            if not learn_b:
+                continue
             print(f"  {maze}/{planner} learn-B ...", flush=True)
             learn[maze][planner] = run_scenario(
                 "learn-B", n_episodes=n_learn_episodes, planner=planner,
@@ -554,6 +560,8 @@ def compare_mazes(mazes=("fog-walls",), planners=None,
             print(f"  {planner:26s}  {a['goals']}/{a['n']:<5d}  "
                   f"{a['sinks']}/{a['n']:<5d}  {a['top']}/{a['n']:<5d}  {steps}")
         print()
+        if not learn_b:
+            continue
         print(f"{maze} maze, learn-B ({n_learn_episodes} eps):")
         print(f"  {'planner':26s}  {'goal':8s}  {'sink':8s}  "
               f"{'first':6s}  {'last-block':10s}  errB")
@@ -579,7 +587,8 @@ def main():
     ap.add_argument("--maze", default="fog-walls", choices=MAZE_LAYOUTS,
                     help="fog-walls, the paper's learn-A benchmark")
     ap.add_argument("--compare", action="store_true",
-                    help="all planners that fit 4^H; known+learn-B, or "
+                    help="all planners that fit 4^H; known+learn-B "
+                         "(known only with --scenario known), or "
                          "multi-seed learn-A / learn-B if --scenario is set; "
                          "no GIFs")
     ap.add_argument("--n-seeds", type=int, default=None,
@@ -657,7 +666,7 @@ def main():
                 damping=args.damping, horizon=args.horizon,
                 preference=args.preference, prior_count=args.prior_count,
                 shrinking_horizon=not args.fixed_horizon,
-                max_steps=args.steps)
+                max_steps=args.steps, learn_b=args.scenario != "known")
         return
 
     scenarios = (["known", "learn-A", "learn-B"]
